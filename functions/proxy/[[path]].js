@@ -45,23 +45,20 @@ export async function onRequest(context) {
     });
   }
 
-  // 只转发必要的请求头，避免传递导致 Workers 运行时出错的头
-  const headers = new Headers();
-  const forwardHeaders = ['authorization', 'content-type', 'user-agent', 'accept', 'accept-language', 'x-requested-with'];
-  for (const key of forwardHeaders) {
-    const value = request.headers.get(key);
-    if (value) headers.set(key, value);
-  }
+  const headers = new Headers(request.headers);
   headers.set("Origin", "https://kn.codemao.cn");
   headers.set("Referer", "https://kn.codemao.cn/");
+  headers.delete("host");
+
+  const newRequest = new Request(targetUrl, {
+    method: request.method,
+    headers: headers,
+    body: request.method !== "GET" && request.method !== "HEAD" ? request.body : undefined,
+    redirect: "follow",
+  });
 
   try {
-    console.log('Fetching:', targetUrl);
-    const response = await fetch(targetUrl, {
-      method: request.method,
-      headers: headers,
-    });
-    console.log('Response status:', response.status);
+    const response = await fetch(newRequest);
     const newResponse = new Response(response.body, {
       status: response.status,
       statusText: response.statusText,
@@ -73,7 +70,7 @@ export async function onRequest(context) {
     newResponse.headers.set("Access-Control-Max-Age", "86400");
     return newResponse;
   } catch (error) {
-    console.error("Proxy fetch error:", error);
+    console.error("Proxy error:", error);
     return new Response(JSON.stringify({ error: "Proxy error", message: String(error) }), {
       status: 502,
       headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
