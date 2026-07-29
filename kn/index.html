@@ -8,8 +8,7 @@
     <link rel="shortcut icon" href="/icon.ico" />
     <link rel="manifest" href="/manifest.json" />
     <title>CUE Player - KN</title>
-    <script>
-        // ==UserScript==
+    <script>// ==UserScript==
 // @name         CUELoader
 // @namespace    http://tampermonkey.net/
 // @version      0.0.1
@@ -37,7 +36,7 @@
     'use strict';
 
     /** 脚本名称 */
-    const SCRIPT_NAME = 'CUELoader';
+    const SCRIPT_NAME = 'CUEL';
 
     // ==================== 全局变量 ====================
 
@@ -54,6 +53,9 @@
      * @type {envs.k3| 'kitten-p' | envs.k4 | 'kitten4-p' | envs.kn | envs.knP | envs.bn}
      */
     let env = (() => {
+        // META覆盖
+        const meta = document.querySelector('meta[name=env]');
+        if (meta) return meta.getAttribute('content')
         // BN
         try { if (BetterNemoVersion) return e.bn; } catch (e) { }
         // KN Player
@@ -73,6 +75,9 @@
 
     /** heart 核心对象引用 */
     let heart;
+
+    let kn = {};
+    window.kn = kn;
 
     /** 记录已加载的扩展 */
     const exts = {};
@@ -217,7 +222,7 @@
         clear() { this.storage = {}; localStorage.removeItem(this.namespace); }
     }
     const storage = new Storage(SCRIPT_NAME);
-    async function KnNewToast(text, icon = '', timeoutOrConfirmText = 3000, confirmCallback = null) {
+    async function knNewToast(text, icon = '', timeoutOrConfirmText = 5000, confirmCallback = null) {
         if (![e.kn, e.knp].includes(env)) return;
         let confirmText = null, timeout = -1;
         if (typeof timeoutOrConfirmText === 'string')
@@ -712,8 +717,18 @@
             // 非 kitten 编辑器需要使用主题颜色
             if (env !== e.k3)
                 block.colour = customHexColor(block.colour);
+            // 兼容kn下拉框
+            // if (env === e.kn)
+            //     for (let i = 0; block[`args${i}`]; i++) {
+            //         for (const arg of block[`args${i}`]) {
+            //             if (arg?.type === 'field_dropdown') {
+            //                 arg.type = 'field_neko_dropdown';
+            //                 arg.options = { menu_generator_advanced: arg.options };
+            //             }
+            //         }
+            //     }
             // 兼容k4下拉框
-            // if (env === envs.k4)
+            // if (env === e.k4)
             //     for (let i = 0; block[`args${i}`]; i++) {
             //         for (const arg of block[`args${i}`]) {
             //             if (arg?.type === 'field_dropdown' && typeof arg?.options === 'function') {
@@ -917,7 +932,7 @@
                 });
         });
         log(ext.type, 'installed', ext);
-        KnNewToast(`已安装「${ext.title}」(${ext.type})`, 'icn_success', 5000);
+        knNewToast(`已安装「${ext.title}」(${ext.type})`, 'icn_success', 5000);
     }
 
     // ==================== 添加扩展导入按钮 ====================
@@ -1041,10 +1056,9 @@
                             this.addEventListener('load', async () => {
                                 try {
                                     const workObject = JSON.parse(this.responseText);
-                                    KnNewToast('作品bcm解析成功', 'icn_success');
                                     processResponseText(JSON.stringify(workObject));
                                 } catch (_) {
-                                    KnNewToast('非bcm格式，尝试解码source', 'icn_warn');
+                                    knNewToast('作品数据非JSON，尝试解码', 'icn_warn');
                                     const BCMKN_SALT = new Uint8Array(Array.from({ length: 31 }, (_, i) => i));
                                     async function deriveAesKey() {
                                         const hashBuffer = await crypto.subtle.digest('SHA-256', BCMKN_SALT);
@@ -1054,7 +1068,14 @@
                                     async function decryptBCMKN(encryptedContent) {
                                         const content = encryptedContent.trim();
                                         const reversed = content.split('').reverse().join('');
-                                        const fullData = Uint8Array.fromBase64(reversed);
+                                        const fullData = (function (string) {
+                                            const binary = Base64.atob(string);
+                                            const bytes = new Uint8Array(binary.length);
+                                            for (let i = 0; i < binary.length; i++) {
+                                                bytes[i] = binary.charCodeAt(i);
+                                            }
+                                            return bytes;
+                                        })(reversed);
                                         if (fullData.length < 13) {
                                             throw new Error(`数据太短 (${fullData.length} 字节)`);
                                         }
@@ -1069,9 +1090,11 @@
                                         const decryptedJsonText = await decryptBCMKN(this.responseText);
                                         log('Player 解密成功');
                                         processResponseText(decryptedJsonText);
+                                        knNewToast('作品数据解码成功', 'icn_success')
                                     } catch (e) {
-                                        KnNewToast('source数据解码失败', 'icn_error');
-                                        error('Player 解密作品失败', e);
+                                        knNewToast('作品数据解码失败', 'icn_error');
+                                        String(e).split('\n').forEach(text => knNewToast(text, 'icn_error'));
+                                        error('Player 作品数据解码失败', e);
                                     }
                                 }
                             });
@@ -1141,6 +1164,97 @@
     }
     // ==================== Better KittenN ====================
     async function betterKn() {
+        for (const id of Object.keys(webpackReq.m)) {
+            // 弹窗对象
+            try {
+                const cacheEntry = webpackReq(id);
+                if (cacheEntry.DialogApi) {
+
+                    log(id, webpackReq(id));
+                    kn.Dialog = cacheEntry.DialogApi;
+                }
+            } catch (e) { }
+            // 控制台对象
+            try {
+                const cacheEntry = webpackReq(id);
+                for (const key of Object.keys(cacheEntry)) {
+                    try {
+                        if (cacheEntry[key].instance.addError) {
+                            log(id, webpackReq(id));
+                            kn.ErrorCollector = cacheEntry[key].instance;
+                            kn.ErrorCollector.addError({
+                                id: Blockly.mainWorkspace.get_all_blocks()[0],
+                                type: "warning",
+                                visible: true,
+                                color: "",
+                                entityId: "700824a5-44a8-4d03-a7e8-aa95d87e9b2a",
+                                entityName: "背景",
+                                entityUlr: "https://creation.bcmcdn.com/neko/assets/image/img_stage_defult_portrait.png",
+                                screenId: "700824a5-44a8-4d03-a7e8-aa95d87e9b2a",
+                                screenName: "屏幕1",
+                                description: "是的，这是自定义输出",
+                                blinkErrorTitle: "控制台提示",
+                                blinkErrorText: "\"已执行\"",
+                                currentFrame: {
+                                    proc_id: "__main__",
+                                    proc_call_bid: "",
+                                    proc_parameters: {}
+                                }
+                            });
+                        }
+                    } catch (e) { }
+                }
+            } catch (e) { }
+            // 文字解析器
+            try {
+                const cacheEntry = webpackReq(id);
+                if (cacheEntry.BlockParser) {
+                    cacheEntry = undefined;
+                    log(id, webpackReq(id));
+                    // const BlockParser = cacheEntry.BlockParser;
+                    // cacheEntry.BlockParser = function () {
+                    //     const blockParser = BlockParser.apply(arguments);
+                    //     log('BlockParser', blockParser);
+                    //     return blockParser;
+                    // }
+                }
+            } catch (e) { }
+        }
+        // 拦截 Web -> Native
+        (() => {
+            const call = dsBridge.call;
+            dsBridge.call = function () {
+                log('call', ...arguments);
+                if (arguments[0] === 'events.on' && arguments[1]) {
+                    function deepEqual(obj1, obj2) {
+                        if (obj1 === obj2) return true;
+                        if (typeof obj1 !== 'object' || obj1 === null ||
+                            typeof obj2 !== 'object' || obj2 === null) {
+                            return false;
+                        }
+                        const keys1 = Object.keys(obj1);
+                        const keys2 = Object.keys(obj2);
+                        if (keys1.length !== keys2.length) return false;
+                        return keys1.every(key => deepEqual(obj1[key], obj2[key]));
+                    }
+                    if (deepEqual(arguments[1], {
+                        name: 'UI',
+                        target: { id: 'NEKO', type: 'TOOL' },
+                        value: { button: 'EXIT', type: 'BUTTON' }
+                    })) {
+                        kn.Dialog.openMessage([{
+                            key: 'a',
+                            message: '666',
+                            description: '你点了菜单对吧'
+                        }]);
+                        return true;
+                    }
+                }
+                const result = call.apply(this, arguments);
+                log('result', result);
+                return result;
+            }
+        })();
         // 更新检查
         (async () => {
             async function checkKnUpdate(version) {
@@ -1161,14 +1275,6 @@
             for (const id of Object.keys(webpackReq.m)) {
                 try {
                     const cacheEntry = webpackReq(id);
-                    for (const key of Object.keys(cacheEntry)) {
-                        try {
-                            if (cacheEntry[key].instance.heart.core) {
-                                heart = cacheEntry[key].instance.heart.core;
-                                return true;
-                            }
-                        } catch (e) { }
-                    }
                     if (cacheEntry.i8)
                         if (cacheEntry.i8.startsWith('1.')) {
                             checkKnUpdate(cacheEntry.i8);
@@ -1176,7 +1282,7 @@
                                 while ((await getElement('#init-loading')).style.display !== 'none')
                                     await new Promise((resolve) => requestAnimationFrame(resolve));
                                 log('KittenN Version', cacheEntry.i8);
-                                KnNewToast('当前 KittenN 版本：' + cacheEntry.i8, 'icn_success', 5000);
+                                knNewToast('当前 KittenN 版本：' + cacheEntry.i8, 'icn_success', 5000);
                             })();
                         }
                 } catch (e) { }
@@ -1256,16 +1362,8 @@
                 error('无法获取 webpack require');
                 return;
             }
-            if (env === e.kn) {
-                let id = -1;
-                for (id of Object.keys(webpackReq.m)) {
-                    try {
-                        if (webpackReq(id).BlockParser) break;
-                    } catch (e) { }
-                }
-                log(id)
-            }
         }
+        if (env === e.kn) betterKn();
 
         log('获取 heart...');
 
@@ -1320,7 +1418,6 @@
         })();
 
         fixBug();
-        if (env === e.kn) betterKn();
 
         if (env !== e.bn) {
             hijackXhrReq();
@@ -1334,6 +1431,9 @@
             }
         }
         if (window.__DEBUG__ && !isPlayer()) {
+            function testExtension(file) {
+
+            }
             installExt(await (await fetch('http://127.0.0.1/MY_EXTENSION.cue.js')).text());
             installExt(await (await fetch('http://localhost/源码云空间.cue.js')).text());
         }
@@ -1347,8 +1447,7 @@
             main().catch(error);
         });
     } else main().catch(error);
-})();
-    </script>
+})();</script>
     <script>
         function isAndroid() {
             return !!/Android/i.test(navigator.userAgent)
