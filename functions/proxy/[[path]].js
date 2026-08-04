@@ -46,9 +46,9 @@ export async function onRequest(context) {
   }
 
   const headers = new Headers(request.headers);
-  headers.set("Origin", "https://kn.codemao.cn");
-  headers.set("Referer", "https://kn.codemao.cn/");
-  headers.delete("host");
+  // headers.set("Origin", "https://kn.codemao.cn");
+  // headers.set("Referer", "https://kn.codemao.cn/");
+  // headers.delete("host");
 
   const newRequest = new Request(targetUrl, {
     method: request.method,
