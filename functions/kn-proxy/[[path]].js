@@ -8,35 +8,35 @@ export async function onRequest(context) {
   let targetUrl;
   let targetPath;
 
-  if (path === "/proxy/api.codemao.cn/tiger/v3/web/accounts/profile") {
-    console.log('处理为未登录');
-    return new Response(JSON.stringify({
-      "catastrophe": "Full authentication is required to access this resource",
-      "error_category": "E",
-      "error_code": "E_0",
-      "error_message": "用户未登录",
-      "error_number": 0,
-      "log_uuid": "00000000-0000-0000-0000-000000000000"
-    }), {
-      status: 401,
-      headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
-    });
-  }
-  if (path === "/proxy/api-creation.codemao.cn/common/users/detail") {
-    console.log('处理为未登录');
-    return new Response(JSON.stringify({
-      "error_code": "40201001",
-      "error_message": "请先登录账号",
-      "log_uuid": "537cc8e6-9439-4679-8aa0-a315d5306100",
-      "domain": []
-    }), {
-      status: 401,
-      headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
-    });
-  }
-  if (path.startsWith("/proxy/")) {
-    targetPath = path.slice(7); // Remove /proxy/
-    // For /proxy/domain.com/path -> https://domain.com/path
+  // if (path === "/kn-proxy/api.codemao.cn/tiger/v3/web/accounts/profile") {
+  //   console.log('处理为未登录');
+  //   return new Response(JSON.stringify({
+  //     "catastrophe": "Full authentication is required to access this resource",
+  //     "error_category": "E",
+  //     "error_code": "E_0",
+  //     "error_message": "用户未登录",
+  //     "error_number": 0,
+  //     "log_uuid": "00000000-0000-0000-0000-000000000000"
+  //   }), {
+  //     status: 401,
+  //     headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
+  //   });
+  // }
+  // if (path === "/kn-proxy/api-creation.codemao.cn/common/users/detail") {
+  //   console.log('处理为未登录');
+  //   return new Response(JSON.stringify({
+  //     "error_code": "40201001",
+  //     "error_message": "请先登录账号",
+  //     "log_uuid": "537cc8e6-9439-4679-8aa0-a315d5306100",
+  //     "domain": []
+  //   }), {
+  //     status: 401,
+  //     headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
+  //   });
+  // }
+  if (path.startsWith("/kn-proxy/")) {
+    targetPath = path.slice(10); // Remove /proxy/
+    // For /kn-proxy/domain.com/path -> https://domain.com/path
     targetUrl = "https://" + targetPath + url.search;
   } else {
     return new Response(JSON.stringify({ error: "Invalid proxy path" }), {
@@ -46,9 +46,9 @@ export async function onRequest(context) {
   }
 
   const headers = new Headers(request.headers);
-  // headers.set("Origin", "https://kn.codemao.cn");
-  // headers.set("Referer", "https://kn.codemao.cn/");
-  // headers.delete("host");
+  headers.set("Origin", "https://kn.codemao.cn");
+  headers.set("Referer", "https://kn.codemao.cn/");
+  headers.delete("host");
 
   const newRequest = new Request(targetUrl, {
     method: request.method,
