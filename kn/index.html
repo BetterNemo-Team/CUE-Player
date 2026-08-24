@@ -53,7 +53,7 @@
         
     </script>
     <script>
-        // ==UserScript==
+// ==UserScript==
 // @name         CUELoader
 // @namespace    http://tampermonkey.net/
 // @version      preview
@@ -340,12 +340,13 @@
     }
     const storage = new Storage(SCRIPT_NAME);
     const SCRIPT_UPDATE_DESC = [
-        '26.8.4',
+        '2026.8.4',
         '修复 KN Player环境 扩展无法获取画笔对象',
         '新增 脚本更新提示',
     ].map(text => `<div style="display:flex;margin-top: 10px;"><i style="font-size:24px;margin-right:10px;line-height: 0;"><svg width="1em" height="1em" fill="currentColor" aria-hidden="true" focusable="false"><use xlink:href="#icn_version_point"></use></svg></i><div class="KittenNVersion_textWrapper__9XIWE" style="color:#000;font-size:16px;font-style:normal;font-weight:400;line-height:24px;">${text}</div></div>`).join("");
     (async () => {
         if (isPlayer() && storage.get("UPDATE_DESC") !== SCRIPT_UPDATE_DESC) {
+            storage.set("UPDATE_DESC", SCRIPT_UPDATE_DESC)
             const root = document.querySelector("#root");
             root.insertAdjacentHTML(
                 "beforeend",
@@ -1071,20 +1072,20 @@
                  * @param {{proc_id: string,proc_call_bid: string,proc_parameters: Record<any, any>}} currentFrame 当前帧对象
                  */
                 const func = function (params, interpreterId, entityId, utils, blockId, currentFrame) {
+                    function console_(type, msgs) {
+                        if (env === e.kn)
+                            kn.ErrorCollector.addError({
+                                id: blockId, visible: true, color: "",
+                                entityId: entityId, entityName: "", entityUlr: "",
+                                screenId: "", screenName: "", currentFrame: currentFrame,
+                                blinkErrorTitle: block.type,
+                                type: type === 'warn' ? 'warning' : type,
+                                blinkErrorText: msgs.join(' '),
+                                description: msgs.join(' '),
+                            });
+                        else console[type](...msgs);
+                    }
                     try {
-                        function console_(type, msgs) {
-                            if (env === e.kn)
-                                kn.ErrorCollector.addError({
-                                    id: blockId, visible: true, color: "",
-                                    entityId: entityId, entityName: "", entityUlr: "",
-                                    screenId: "", screenName: "", currentFrame: currentFrame,
-                                    blinkErrorTitle: block.type,
-                                    type: type === 'warn' ? 'warning' : type,
-                                    blinkErrorText: msgs.join(' '),
-                                    description: msgs.join(' '),
-                                });
-                            else console[type](...msgs);
-                        }
                         const utils = {
                             ...extUtils,
                             interpreterId, entityId, blockId, currentFrame,
@@ -1108,9 +1109,9 @@
                                 throw new Error("尚未支持的环境");
                             })()
                         };
-                        return block.function(params, utils);
+                        return block.function(params, utils, utils);
                     } catch (e) {
-                        console_('error', e.stack);
+                        console_('error', [e.stack]);
                     }
                 };
                 extBlockFunc[block.type] = func;
@@ -2530,8 +2531,7 @@
             main().catch(error);
         });
     } else main().catch(error);
-})();
-    </script>
+})();</script>
         <script>
             function isAndroid() {
                 return !!/Android/i.test(navigator.userAgent)
