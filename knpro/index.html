@@ -38,51 +38,11 @@
             height: 100%;
         }
     </style>
-    <script>
-        const originalFetch = window.fetch;
-        window.fetch = function (input, init) {
-            // 只处理字符串类型的 URL
-            if (typeof input === 'string' && input.includes('.codemao.cn')) {
-                try {
-                    const parsed = new URL(input);
-                    input = `/kn-proxy/${parsed.hostname}${parsed.pathname}${parsed.search ? parsed.search + '&' : '?'}__proxy_url__=true`;
-                    // 固定代理路径示例：
-                    // input = '/kn-proxy/domain.com/path';
-                } catch (e) { }
-            } else if (input instanceof Request) {
-                // 如果传入的是 Request 对象，可读取其 url 并克隆修改（较复杂，此处省略）
-                // 简单处理：保持原样或仅修改 url 属性
-                const reqUrl = input.url;
-                if (typeof reqUrl === 'string' && reqUrl.includes('.codemao.cn')) {
-                    try {
-                        const parsed = new URL(reqUrl);
-                        const newUrl = `/kn-proxy/${parsed.hostname}${parsed.pathname}${parsed.search ? parsed.search + '&' : '?'}__proxy_url__=true`;
-                        // 创建新的 Request 对象，保留其他属性
-                        const newInit = { ...init, ...input };
-                        return originalFetch.call(this, new Request(newUrl, newInit), init);
-                    } catch (e) { }
-                }
-            }
-            return originalFetch.call(this, input, init);
-        };
-        const originalOpen = XMLHttpRequest.prototype.open;
-        XMLHttpRequest.prototype.open = function (method, url) {
-            const args = Array.from(arguments);   // 获取所有参数，便于修改 url
-            if (typeof url === 'string' && url.includes('.codemao.cn')) {
-                try {
-                    const parsed = new URL(url);
-                    // 构造代理 URL：/kn-proxy/原始域名/路径+查询参数
-                    args[1] = `/kn-proxy/${parsed.hostname}${parsed.pathname}${parsed.search ? parsed.search + '&' : '?'}__proxy_url__=true`;
-                    // 如果希望固定为 /kn-proxy/domain.com/path，可简化为：
-                    // args[1] = '/kn-proxy/domain.com/path';
-                } catch (e) {
-                    // 解析失败则保持原样
-                }
-            }
-            return originalOpen.apply(this, args);
-        };
-
-    </script>
+    <!-- 同源代理 + 登录 token 桥：
+         *.codemao.cn 的 XHR / fetch 改走 /kn-proxy/<host>/<path>，
+         登录弹窗 iframe 改走 /codemao_login（实现见根目录 proxy-client.js）。
+         必须在宿主的 bundle 之前同步加载。 -->
+    <script src="/proxy-client.js"></script>
     <script>!function () { "use strict"; "undefined" !== typeof window && function () { var e = 3, t = 500, r = {}; function a(a) { var n = ""; if ("SCRIPT" === a.tagName ? n = a.src : "LINK" === a.tagName && (n = a.href), n) { var o = new URL(n, window.location.href), c = o.origin + o.pathname, i = (r[c] || 0) + 1; if (r[c] = i, i > e) console.error("\u8d44\u6e90\u52a0\u8f7d\u5931\u8d25\uff0c\u5df2\u8fbe\u5230\u6700\u5927\u91cd\u8bd5\u6b21\u6570(".concat(e, "): ").concat(n)); else { var s = Math.min(i * t, 3e3); console.warn("\u8d44\u6e90\u52a0\u8f7d\u5931\u8d25\uff0c".concat(s, "ms\u540e\u8fdb\u884c\u7b2c").concat(i, "\u6b21\u91cd\u8bd5: ").concat(n)), setTimeout((function () { var e = a.parentNode; if (e) { var t = function (e, t) { try { var r = new URL(e, window.location.href); return r.searchParams.set("_retry", t.toString()), r.toString(); } catch (a) { return e + (e.includes("?") ? "&" : "?") + "_retry=" + t; } }(n, i), r = null; if ("SCRIPT" === a.tagName) { var o = document.createElement("script"); o.src = t, Array.from(a.attributes).forEach((function (e) { "src" !== e.name.toLowerCase() && o.setAttribute(e.name, e.value); })), a.hasAttribute("defer") && (o.defer = !0), a.hasAttribute("async") && (o.async = !0), r = o; } else if ("LINK" === a.tagName && "stylesheet" === a.rel) { var c = document.createElement("link"); c.rel = "stylesheet", c.href = t, Array.from(a.attributes).forEach((function (e) { "href" !== e.name.toLowerCase() && "rel" !== e.name.toLowerCase() && c.setAttribute(e.name, e.value); })), r = c; } r && e.replaceChild(r, a); } else console.error("\u65e0\u6cd5\u91cd\u8bd5\uff0c\u5143\u7d20\u5df2\u4eceDOM\u79fb\u9664: ".concat(n)); }), s); } } } window.addEventListener("error", (function (e) { var t = e.target; t && ("SCRIPT" === t.tagName || "LINK" === t.tagName && "stylesheet" === t.rel) && (e.preventDefault(), e.stopPropagation(), a(t)); }), !0); }(); }();
     </script>
     <script>if (typeof globalThis === 'undefined') {

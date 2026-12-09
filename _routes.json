@@ -1,0 +1,5 @@
+{
+    "version": 1,
+    "include": ["/kn-proxy/*", "/codemao_login", "/gitee-proxy/*", "/p/*"],
+    "exclude": ["/player/*"]
+}
