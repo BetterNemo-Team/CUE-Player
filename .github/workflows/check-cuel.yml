@@ -1,0 +1,22 @@
+name: check-cuel
+
+# cuel.min.js 是 BetterNemo 的构建产物，这里是分发点。
+# 只做一件事：文件指纹必须和 cuel.version.json 对得上，
+# 防止手改 / 只同步了一半（拷了产物没更新清单）。
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Verify cuel.min.js fingerprint
+        run: node scripts/check-cuel.mjs
+      - name: Proxy / login bridge assertions
+        run: node scripts/test-proxy.mjs

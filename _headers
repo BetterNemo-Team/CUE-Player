@@ -1,0 +1,9 @@
+# 这两个文件必须每次部署立即可见：
+#   cuel.min.js      —— APK 用固定 URL 注入（https://cue-p.pages.dev/cuel.min.js），
+#                       缓存久了就会一直跑旧引擎；
+#   proxy-client.js  —— 代理/登录补丁，改错了要能马上回滚。
+/cuel.min.js
+  Cache-Control: public, max-age=0, must-revalidate
+
+/proxy-client.js
+  Cache-Control: public, max-age=0, must-revalidate
