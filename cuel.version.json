@@ -1,8 +1,8 @@
 {
     "source": "BetterNemo/dist/CUELoader.user.min.js",
     "file": "cuel.min.js",
-    "bytes": 1033048,
-    "sha256": "b6076fd0842ff1b801ae1d434e3591b3ba36898f72df89c27d195bf09f0871b8",
-    "syncedAt": null,
-    "sourceCommit": null
+    "bytes": 1057880,
+    "sha256": "b5268f61e49e4b9fbeed1289a5e842dd9fba7ecde810906aa3b4e53903a9efdc",
+    "syncedAt": "2026-12-12T04:53:08.507Z",
+    "sourceCommit": "63502bab"
 }
