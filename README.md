@@ -32,6 +32,26 @@ CUE 扩展引擎的网页分发点（Cloudflare Pages）。两个页面 + 一组
 调试：URL 加 `?proxy=0` 可整体关闭代理（登录态会一起失效）；
 `window.__cueKnProxy` 暴露 `rewrite` / `getToken` 等排查入口。
 
+## 宿主版本跟随（knpro）
+
+`knpro/index.html` 不再写死宿主 bundle 的哈希：启动时先加载
+`https://tykn.pages.dev/verdata.js`（tykn 那边由 `extract.js` 自动生成），
+取版本表里**最高版本**的 `jsBase / jsCrcLibs / jsVendors / jsMain / cssBase / cssMain`，
+再按 `creation.bcmcdn.com/neko/web/release/static/{js,css}/<name>.<hash>.*` 拼地址。
+
+| 入口 | 行为 |
+| --- | --- |
+| `/knpro/` | 跟随 verdata 里的最新版 |
+| `/knpro/?ver=1.8.56` | 固定到某个版本（`verdata` 里没有该键则回落兜底） |
+| verdata 取不到 / 超时 3s | 用内置兜底 `1.8.44` 的六个哈希 |
+| 最新版 `base.js` 加载失败 | 撤掉已注入的 CSS，整组换兜底版本重来一次 |
+
+启动结果会写进 `window.__knproHost = { ver, source: "latest" | "pin" | "fallback" }`，
+标题也变成 `KittenN <ver>`，方便在控制台/截图里确认当前跑的是哪一版。
+
+> 注意：页面顶部还有一段宿主自带的「资源加载失败自动重试」脚本，它会把出错的
+> `<script>` 节点换掉，本页拿不到该节点的 `onerror`，所以加载都带超时兜底。
+
 ## cuel.min.js 的同步（重要）
 
 `cuel.min.js` 不在这里编辑，它是 BetterNemo 的构建产物，必须由源仓库推送：

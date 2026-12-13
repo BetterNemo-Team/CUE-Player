@@ -146,21 +146,216 @@
         }
         </style>`
         );
+        /**
+         * 宿主 bundle 的版本哈希不写死：启动时从 tykn 的 verdata.js 取版本表，
+         * 默认跟最新版，再按 bcmcdn 的 immutable 文件名拼地址。
+         *
+         *   ?ver=1.8.44   固定到某个版本（逃生口）
+         *
+         * 取不到版本数据、或最新版的 base.js 就 404 时，回落到内置的 1.8.44 哈希。
+         * verdata.js 由 tykn 那边的 extract.js 自动生成，见 https://tykn.pages.dev/verdata.js
+         */
         (async () => {
-            async function loadScript(src) {
+            const CDN = 'https://creation.bcmcdn.com/neko/web/release';
+            const VERDATA_URL = 'https://tykn.pages.dev/verdata.js';
+            const HASH_KEYS = ['jsBase', 'jsCrcLibs', 'jsVendors', 'jsMain', 'cssBase', 'cssMain'];
+
+            /** 兜底：1.8.44（knpro 长期跑的版本，六个哈希都完整） */
+            const FALLBACK = {
+                ver: '1.8.44',
+                jsBase: 'f158ddbf',
+                jsCrcLibs: '8196dbd1',
+                jsVendors: '3c44d641',
+                jsMain: 'b2cb0b91',
+                cssBase: 'f1aba849',
+                cssMain: 'eee5ee97',
+            };
+
+            function setLoadingText(message) {
+                const node = document.getElementById('loading-text');
+                if (node) node.innerText = message;
+            }
+
+            function fail(message) {
+                console.error('[knpro] ' + message);
+                setLoadingText(message);
+            }
+
+            function loadScript(src, timeout) {
                 return new Promise((resolve, reject) => {
                     const script = document.createElement('script');
+                    let timer = 0;
                     script.src = src;
-                    script.onload = resolve;
-                    script.onerror = reject;
+                    script.onload = () => {
+                        clearTimeout(timer);
+                        resolve(src);
+                    };
+                    script.onerror = () => {
+                        clearTimeout(timer);
+                        reject(new Error('加载失败：' + src));
+                    };
+                    if (timeout) {
+                        timer = setTimeout(() => reject(new Error('加载超时：' + src)), timeout);
+                    }
                     document.head.appendChild(script);
                 });
             }
-            await loadScript('/cuel.min.js');
-            await loadScript('https://creation.bcmcdn.com/neko/web/release/static/js/base.f158ddbf.js');
-            await loadScript('https://creation.bcmcdn.com/neko/web/release/static/js/crc_libs.8196dbd1.js');
-            await loadScript('https://creation.bcmcdn.com/neko/web/release/static/js/main-vendors.3c44d641.js');
-            await loadScript('https://creation.bcmcdn.com/neko/web/release/static/js/main.b2cb0b91.js');
+
+            /** verdata.js 只负责挂 window.verData；失败 / 超时都回 null，不阻塞启动 */
+            function loadVerData() {
+                return new Promise((resolve) => {
+                    const script = document.createElement('script');
+                    let timer = 0;
+                    const done = (value) => {
+                        clearTimeout(timer);
+                        script.onload = script.onerror = null;
+                        if (!value) script.remove();
+                        resolve(value);
+                    };
+                    timer = setTimeout(() => done(null), 3000);
+                    script.src = VERDATA_URL;
+                    script.onload = () => {
+                        const data = window.verData;
+                        done(data && typeof data === 'object' ? data : null);
+                    };
+                    script.onerror = () => {
+                        console.warn('[knpro] 取不到 ' + VERDATA_URL + '，用内置哈希兜底');
+                        done(null);
+                    };
+                    document.head.appendChild(script);
+                });
+            }
+
+            /** 版本号按数字段比较，不依赖 verdata 的键顺序 */
+            function compareVersion(a, b) {
+                const pa = String(a).split('.').map(Number);
+                const pb = String(b).split('.').map(Number);
+                const len = Math.max(pa.length, pb.length);
+                for (let i = 0; i < len; i++) {
+                    const diff = (pa[i] || 0) - (pb[i] || 0);
+                    if (diff) return diff;
+                }
+                return 0;
+            }
+
+            function latestOf(verData) {
+                const versions = Object.keys(verData || {});
+                if (!versions.length) return null;
+                return versions.sort(compareVersion).pop();
+            }
+
+            /** 缺字段时向相邻版本回溯补齐（未改动的产物在相邻版本间哈希一致） */
+            function resolveHashes(verData, ver) {
+                const versions = Object.keys(verData);
+                const index = versions.indexOf(ver);
+                const own = Object.assign({}, verData[ver]);
+                for (const key of HASH_KEYS) {
+                    if (own[key]) continue;
+                    for (let i = index - 1; i >= 0 && !own[key]; i--) own[key] = verData[versions[i]][key] || own[key];
+                    for (let i = index + 1; i < versions.length && !own[key]; i++) {
+                        own[key] = verData[versions[i]][key] || own[key];
+                    }
+                    if (!own[key]) own[key] = FALLBACK[key];
+                }
+                own.ver = ver;
+                return own;
+            }
+
+            /** @returns {{hashes: object, source: 'latest'|'pin'|'fallback'}} */
+            async function pickSet() {
+                const requested = new URLSearchParams(location.search).get('ver');
+                const verData = await loadVerData();
+                if (requested) {
+                    if (verData && verData[requested]) {
+                        return { hashes: resolveHashes(verData, requested), source: 'pin' };
+                    }
+                    console.warn('[knpro] verdata 里没有 ' + requested + '，改用兜底 ' + FALLBACK.ver);
+                    return { hashes: FALLBACK, source: 'fallback' };
+                }
+                const latest = latestOf(verData);
+                if (!latest) {
+                    console.warn('[knpro] 版本数据为空，用内置哈希兜底');
+                    return { hashes: FALLBACK, source: 'fallback' };
+                }
+                return { hashes: resolveHashes(verData, latest), source: 'latest' };
+            }
+
+            function hostUrl(set, name, key) {
+                return CDN + '/static/js/' + name + '.' + set[key] + '.js';
+            }
+
+            function injectCss(set) {
+                const hrefs = [CDN + '/static/css/base.' + set.cssBase + '.css', CDN + '/static/css/main.' + set.cssMain + '.css'];
+                return hrefs.map((href) => {
+                    const link = document.createElement('link');
+                    link.rel = 'stylesheet';
+                    link.href = href;
+                    document.head.appendChild(link);
+                    return link;
+                });
+            }
+
+            /**
+             * 按顺序起宿主 bundle。base 是第一个：它 404 说明这版资源在 CDN 上不可用，
+             * 撤掉刚注入的 CSS 并向上抛（调用方换兜底版本）；后面的失败不重试整组，
+             * 否则 base 会被执行第二次。
+             *
+             * 超时不能省：页面顶部那段「资源加载失败自动重试」的脚本会把出错的
+             * script 节点换掉，本节点的 onerror 收不到，只能靠超时兜。
+             */
+            async function bootHost(set) {
+                const links = injectCss(set);
+                try {
+                    await loadScript(hostUrl(set, 'base', 'jsBase'), 10000);
+                } catch (err) {
+                    links.forEach((link) => link.remove());
+                    err.stage = 'base';
+                    throw err;
+                }
+                const rest = [
+                    ['crc_libs', 'jsCrcLibs'],
+                    ['main-vendors', 'jsVendors'],
+                    ['main', 'jsMain'],
+                ];
+                for (const [name, key] of rest) {
+                    try {
+                        await loadScript(hostUrl(set, name, key), 30000);
+                    } catch (err) {
+                        err.stage = name;
+                        throw err;
+                    }
+                }
+            }
+
+            // 扩展引擎只加载一次：换宿主版本时不能重复执行 cuel
+            try {
+                await loadScript('/cuel.min.js');
+            } catch (err) {
+                fail('扩展引擎加载失败，请刷新重试');
+                return;
+            }
+
+            let picked = await pickSet();
+            try {
+                await bootHost(picked.hashes);
+            } catch (err) {
+                if (err.stage !== 'base' || picked.source === 'fallback') {
+                    fail('宿主资源加载失败（' + picked.hashes.ver + '）：' + err.message);
+                    return;
+                }
+                console.warn('[knpro] ' + picked.hashes.ver + ' 启动失败（' + err.message + '），回落 ' + FALLBACK.ver);
+                picked = { hashes: FALLBACK, source: 'fallback' };
+                try {
+                    await bootHost(picked.hashes);
+                } catch (err2) {
+                    fail('宿主资源加载失败（兜底 ' + FALLBACK.ver + '）：' + err2.message);
+                    return;
+                }
+            }
+
+            window.__knproHost = { ver: picked.hashes.ver, source: picked.source };
+            document.title = 'KittenN ' + picked.hashes.ver;
+            console.info('[knpro] 宿主版本 ' + picked.hashes.ver + '（' + picked.source + '）');
         })();
     </script>
 </head>
@@ -171,20 +366,6 @@
         <div class="loadingAnimation"></div>
         <div id="loading-text"></div>
     </div>
-    <script>
-        var script = document.createElement('link');
-        script.rel = 'stylesheet';
-        script.href = 'https://creation.bcmcdn.com/neko/web/release/static/css/base.f1aba849.css';
-        document.head.appendChild(script);
-    </script>
-
-
-    <script>
-        var script = document.createElement('link');
-        script.rel = 'stylesheet';
-        script.href = 'https://creation.bcmcdn.com/neko/web/release/static/css/main.eee5ee97.css';
-        document.head.appendChild(script);
-    </script>
 
 </body>
 <script>!(function () {
