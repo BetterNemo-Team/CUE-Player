@@ -7,7 +7,7 @@
  *   2. 先加载 /proxy-client.js，让宿主发往 *.codemao.cn 的接口走 /kn-proxy/*；
  *   3. 先加载 /cuel.min.js，扩展引擎在宿主启动阶段接管作品数据与扩展安装。
  *
- * 页面挂在 cue-p.pages.dev/player/new/<WORK_ID> 或 /player/old/<WORK_ID>，
+ * 页面挂在 cue-p.pages.dev/k4/<WORK_ID> 或 /k3/<WORK_ID>，
  * 宿主播放器从 location.pathname 末段读取作品 ID，所以 Function 只返回 HTML，不改写地址栏。
  */
 

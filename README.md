@@ -4,10 +4,11 @@ CUE 扩展引擎的网页分发点（Cloudflare Pages）。两个页面 + 一组
 
 | 路径 | 内容 |
 | --- | --- |
+| `/` | CUE Player 主页（MDUI，作品 ID 输入 + Kitten3 / Kitten4 / KittenN 跳转卡片，支持主题切换） |
 | `/knpro/` | KN 编辑器（宿主 bundle 固定为 bcmcdn 的 `neko/web/release` 那一套） |
 | `/kn/` | KN 播放器 |
-| `/player/new/<WORK_ID>` | K4 网页播放器（`kitten4-p`，宿主为 `player.codemao.cn/new` 对应的 `kn/build/player_v2` 构建） |
-| `/player/old/<WORK_ID>` | K3 网页播放器（`kitten-p`，宿主为 `player.codemao.cn/old` 对应的 `kn/build/player_v2` 构建） |
+| `/k4/<WORK_ID>` | K4 网页播放器（`kitten4-p`，宿主为 `player.codemao.cn/new` 对应的 `kn/build/player_v2` 构建） |
+| `/k3/<WORK_ID>` | K3 网页播放器（`kitten-p`，宿主为 `player.codemao.cn/old` 对应的 `kn/build/player_v2` 构建） |
 | `/new/client_config.json`、`/old/client_config.json` | 两个播放器按官方路径 `/new|/old/client_config.json` 请求的客户端配置 |
 | `/cuel.min.js` | BetterNemo 构建产物 `dist/CUELoader.user.min.js`，APK 以固定 URL 注入 |
 | `/proxy-client.js` | 同源代理 + 登录 token 桥客户端（页面与登录弹窗共用） |
@@ -55,11 +56,19 @@ CUE 扩展引擎的网页分发点（Cloudflare Pages）。两个页面 + 一组
 > 注意：页面顶部还有一段宿主自带的「资源加载失败自动重试」脚本，它会把出错的
 > `<script>` 节点换掉，本页拿不到该节点的 `onerror`，所以加载都带超时兜底。
 
-## 两个网页播放器（`/player/new/` 与 `/player/old/`）
+## 主页（`/`）
 
-`functions/player/{new,old}/[[path]].js` 返回对应播放器入口页（模板在
-`functions/_lib/player-pages.js`），地址栏保持 `/player/new/<WORK_ID>` /
-`/player/old/<WORK_ID>`，宿主播放器会从 `location.pathname` 末段读出作品 ID。
+`index.html` 用自托管的 MDUI 2（`vendor/mdui/mdui.css`、`vendor/mdui/mdui.global.js`）实现：
+输入作品 ID 后，点击 Kitten3（黄）/ Kitten4（蓝）/ KittenN（紫）跳转卡片分别前往
+`/k3/<ID>`、`/k4/<ID>`、`/kn/?type=2&workId=<ID>`；右上角按钮可切换浅色 / 深色 /
+跟随系统（默认跟随系统，存 `localStorage["cue-player-theme"]`）。布局已做移动端适配。
+
+## 两个网页播放器（`/k4/` 与 `/k3/`）
+
+`functions/k4/[[path]].js`、`functions/k3/[[path]].js` 返回对应播放器入口页（模板在
+`functions/_lib/player-pages.js`），地址栏保持 `/k4/<WORK_ID>` /
+`/k3/<WORK_ID>`，宿主播放器会从 `location.pathname` 末段读出作品 ID。
+旧的 `/player/new/*`、`/player/old/*` 通过 `_redirects` 301 兼容到新路径。
 
 - 入口页只做三件事：用 `<meta name="env">` 声明 `kitten4-p` / `kitten-p`；
   先加载 `/proxy-client.js`（宿主接口走 `/kn-proxy/*`）；先加载 `/cuel.min.js`。
@@ -68,7 +77,7 @@ CUE 扩展引擎的网页分发点（Cloudflare Pages）。两个页面 + 一组
   `functions/_lib/player-pages.js` 里的哈希即可。
 - 两个播放器的客户端配置分别放在仓库根目录 `new/client_config.json`、
   `old/client_config.json`（宿主按绝对路径 `/new|/old/client_config.json` 请求）。
-- `_routes.json` 的 `include` 已加入 `/player/*`，交由 Functions 处理。
+- `_routes.json` 的 `include` 已包含 `/k3/*`、`/k4/*`，交由 Functions 处理。
 
 ## cuel.min.js 的同步（重要）
 
@@ -98,5 +107,5 @@ node scripts/check-cuel.mjs     # 产物指纹校验
 ```
 
 `_routes.json` 只让 Functions 处理 `/kn-proxy/*`、`/codemao_login`、`/p/*`、
-`/gitee-proxy/*`、`/player/*`，其余静态资源不走 Functions。它必须放在仓库根目录
+`/gitee-proxy/*`、`/k3/*`、`/k4/*`，其余静态资源不走 Functions。它必须放在仓库根目录
 （= Pages 的 build 输出目录）；原来放在 `functions/` 下的那份是无效位置，已移除。

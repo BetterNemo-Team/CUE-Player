@@ -1,0 +1,5 @@
+# 兼容此前已发布的 /player/new、/player/old 地址
+/player/new/* /k4/:splat 301
+/player/old/* /k3/:splat 301
+/player/new /k4 301
+/player/old /k3 301

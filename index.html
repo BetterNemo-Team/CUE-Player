@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="mdui-theme-auto">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>CUE Player</title>
+    <meta name="description" content="CUE Player - 编程猫作品播放器">
+    <link rel="icon" href="/icon.ico">
+    <link rel="manifest" href="/manifest.json">
+    <!-- 首屏前应用已保存主题，避免闪烁；默认跟随系统 -->
+    <script>
+        (function () {
+            var theme = "auto";
+            try {
+                var saved = localStorage.getItem("cue-player-theme");
+                if (saved === "light" || saved === "dark" || saved === "auto") theme = saved;
+            } catch (e) {}
+            var cl = document.documentElement.classList;
+            cl.remove("mdui-theme-light", "mdui-theme-dark", "mdui-theme-auto");
+            cl.add("mdui-theme-" + theme);
+            document.documentElement.dataset.theme = theme;
+        })();
+    </script>
+    <link rel="stylesheet" href="/vendor/mdui/mdui.css">
+    <script src="/vendor/mdui/mdui.global.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        html,
+        body {
+            min-height: 100%;
+        }
+        body {
+            margin: 0;
+            min-height: 100dvh;
+            background-color: rgb(var(--mdui-color-background));
+            color: rgb(var(--mdui-color-on-background));
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB",
+                "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+            transition: background-color 0.25s ease, color 0.25s ease;
+        }
+        .page {
+            min-height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            padding: max(16px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
+                max(28px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+        }
+        .topbar {
+            display: flex;
+            justify-content: flex-end;
+        }
+        #theme-trigger .theme-icon {
+            display: none;
+            width: 22px;
+            height: 22px;
+        }
+        #theme-trigger[data-mode="auto"] .theme-icon[data-theme-icon="auto"],
+        #theme-trigger[data-mode="light"] .theme-icon[data-theme-icon="light"],
+        #theme-trigger[data-mode="dark"] .theme-icon[data-theme-icon="dark"] {
+            display: block;
+        }
+        .content {
+            width: 100%;
+            max-width: 760px;
+            margin: 0 auto;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 4px 0 48px;
+        }
+        .hero-title {
+            margin: 0 0 clamp(20px, 4vw, 34px);
+            font-size: clamp(2.5rem, 8vw, 4.25rem);
+            font-weight: 800;
+            line-height: 1.05;
+            letter-spacing: -0.03em;
+            text-align: center;
+        }
+        .experience-card {
+            --shape-corner: 28px;
+            display: block;
+            width: 100%;
+            padding: clamp(20px, 4vw, 28px);
+            border-radius: 28px;
+        }
+        .section-title {
+            margin: 0 0 16px;
+            font-size: 1.25rem;
+            font-weight: 700;
+            letter-spacing: 0.01em;
+        }
+        .work-input {
+            display: block;
+            width: 100%;
+        }
+        .input-hint {
+            margin: 8px 4px 0;
+            font-size: 12px;
+            line-height: 1.4;
+            color: rgb(var(--mdui-color-error));
+        }
+        .input-hint:empty {
+            display: none;
+        }
+        .jump-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 12px;
+            margin-top: 16px;
+        }
+        .jump-link {
+            display: block;
+            border-radius: 20px;
+            color: inherit;
+            text-decoration: none;
+            outline: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .jump-link:focus-visible {
+            outline: 2px solid rgb(var(--mdui-color-primary));
+            outline-offset: 3px;
+        }
+        .jump-card {
+            --shape-corner: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+            min-height: 92px;
+            padding: 14px;
+            border-radius: 20px;
+            transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+        }
+        .jump-icon {
+            flex: 0 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 40px;
+            height: 40px;
+            border-radius: 13px;
+            background: rgba(255, 255, 255, 0.22);
+        }
+        .jump-icon svg {
+            width: 22px;
+            height: 22px;
+        }
+        .jump-title {
+            flex: 1;
+            min-width: 0;
+            font-size: 1.0625rem;
+            font-weight: 700;
+            letter-spacing: 0.01em;
+            white-space: nowrap;
+        }
+        .jump-arrow {
+            flex: 0 0 auto;
+            width: 18px;
+            height: 18px;
+            opacity: 0.85;
+        }
+        .jump-card--k3 {
+            background: linear-gradient(135deg, #ffd54f, #ffb300);
+            color: #3b2a00;
+            box-shadow: 0 10px 22px -12px rgba(255, 179, 0, 0.65);
+        }
+        .jump-card--k4 {
+            background: linear-gradient(135deg, #4f9cff, #1677ff);
+            color: #ffffff;
+            box-shadow: 0 10px 22px -12px rgba(22, 119, 255, 0.65);
+        }
+        .jump-card--kn {
+            background: linear-gradient(135deg, #a78bfa, #7c3aed);
+            color: #ffffff;
+            box-shadow: 0 10px 22px -12px rgba(124, 58, 237, 0.65);
+        }
+        @media (hover: hover) {
+            .jump-link:hover .jump-card {
+                transform: translateY(-2px);
+                filter: brightness(1.03);
+            }
+        }
+        .jump-link:active .jump-card {
+            transform: scale(0.98);
+        }
+        @media (max-width: 640px) {
+            .page {
+                padding-left: max(16px, env(safe-area-inset-left));
+                padding-right: max(16px, env(safe-area-inset-right));
+            }
+            .content {
+                justify-content: flex-start;
+                padding-top: 10px;
+                padding-bottom: 24px;
+            }
+            .hero-title {
+                margin-bottom: 20px;
+                text-align: left;
+                font-size: clamp(2.25rem, 11vw, 3rem);
+            }
+            .experience-card {
+                --shape-corner: 24px;
+                padding: 18px;
+                border-radius: 24px;
+            }
+            .jump-grid {
+                grid-template-columns: 1fr;
+                gap: 10px;
+            }
+            .jump-card {
+                --shape-corner: 18px;
+                min-height: 64px;
+                padding: 12px 14px;
+                border-radius: 18px;
+            }
+            .jump-icon {
+                width: 36px;
+                height: 36px;
+                border-radius: 12px;
+            }
+            .jump-title {
+                font-size: 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="page">
+        <header class="topbar">
+            <mdui-dropdown id="theme-dropdown" placement="bottom-end">
+                <mdui-button-icon id="theme-trigger" slot="trigger" variant="tonal" aria-label="切换主题" title="切换主题">
+                    <svg class="theme-icon" data-theme-icon="auto" viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"></circle>
+                        <path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"></path>
+                    </svg>
+                    <svg class="theme-icon" data-theme-icon="light" viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="12" cy="12" r="4" fill="currentColor"></circle>
+                        <path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"
+                            fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+                    </svg>
+                    <svg class="theme-icon" data-theme-icon="dark" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" fill="currentColor"></path>
+                    </svg>
+                </mdui-button-icon>
+                <mdui-menu id="theme-menu" selects="single" value="auto">
+                    <mdui-menu-item value="auto">
+                        <svg slot="icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"></circle>
+                            <path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"></path>
+                        </svg>
+                        跟随系统
+                    </mdui-menu-item>
+                    <mdui-menu-item value="light">
+                        <svg slot="icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                            <circle cx="12" cy="12" r="4" fill="currentColor"></circle>
+                            <path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"
+                                fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+                        </svg>
+                        浅色
+                    </mdui-menu-item>
+                    <mdui-menu-item value="dark">
+                        <svg slot="icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" fill="currentColor"></path>
+                        </svg>
+                        深色
+                    </mdui-menu-item>
+                </mdui-menu>
+            </mdui-dropdown>
+        </header>
+
+        <main class="content">
+            <h1 class="hero-title">CUE Player</h1>
+
+            <mdui-card class="experience-card" variant="elevated">
+                <h2 class="section-title">体验</h2>
+                <mdui-text-field id="work-id" class="work-input" placeholder="作品ID" variant="outlined" clearable></mdui-text-field>
+                <p id="input-hint" class="input-hint" role="status" aria-live="polite"></p>
+
+                <div class="jump-grid">
+                    <a class="jump-link" id="go-k3" href="/k3/" aria-label="使用 Kitten3 打开作品">
+                        <mdui-card class="jump-card jump-card--k3" clickable>
+                            <span class="jump-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="currentColor">
+                                    <rect x="3" y="3" width="8" height="8" rx="2"></rect>
+                                    <rect x="13" y="3" width="8" height="8" rx="2"></rect>
+                                    <rect x="3" y="13" width="8" height="8" rx="2"></rect>
+                                    <rect x="13" y="13" width="8" height="8" rx="2"></rect>
+                                </svg>
+                            </span>
+                            <span class="jump-title">Kitten3</span>
+                            <svg class="jump-arrow" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4"
+                                    stroke-linecap="round" stroke-linejoin="round"></path>
+                            </svg>
+                        </mdui-card>
+                    </a>
+
+                    <a class="jump-link" id="go-k4" href="/k4/" aria-label="使用 Kitten4 打开作品">
+                        <mdui-card class="jump-card jump-card--k4" clickable>
+                            <span class="jump-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M13.5 2 4 14h6l-1 8 9.5-12h-6l1-8Z"></path>
+                                </svg>
+                            </span>
+                            <span class="jump-title">Kitten4</span>
+                            <svg class="jump-arrow" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4"
+                                    stroke-linecap="round" stroke-linejoin="round"></path>
+                            </svg>
+                        </mdui-card>
+                    </a>
+
+                    <a class="jump-link" id="go-kn" href="/kn/" aria-label="使用 KittenN 打开作品">
+                        <mdui-card class="jump-card jump-card--kn" clickable>
+                            <span class="jump-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M12 2l2.2 6.1L20 12l-5.8 3.9L12 22l-2.2-6.1L4 12l5.8-3.9L12 2z"></path>
+                                </svg>
+                            </span>
+                            <span class="jump-title">KittenN</span>
+                            <svg class="jump-arrow" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4"
+                                    stroke-linecap="round" stroke-linejoin="round"></path>
+                            </svg>
+                        </mdui-card>
+                    </a>
+                </div>
+            </mdui-card>
+        </main>
+    </div>
+
+    <script>
+        (function () {
+            var STORAGE_KEY = "cue-player-theme";
+            var MODES = ["auto", "light", "dark"];
+            var LABELS = { auto: "切换主题（当前：跟随系统）", light: "切换主题（当前：浅色）", dark: "切换主题（当前：深色）" };
+            var root = document.documentElement;
+            var themeMenu = document.getElementById("theme-menu");
+            var themeTrigger = document.getElementById("theme-trigger");
+            var themeDropdown = document.getElementById("theme-dropdown");
+
+            function applyTheme(mode, persist) {
+                var next = MODES.indexOf(mode) === -1 ? "auto" : mode;
+                if (window.mdui && typeof window.mdui.setTheme === "function") {
+                    window.mdui.setTheme(next);
+                } else {
+                    root.classList.remove("mdui-theme-light", "mdui-theme-dark", "mdui-theme-auto");
+                    root.classList.add("mdui-theme-" + next);
+                }
+                root.dataset.theme = next;
+                if (persist) {
+                    try { localStorage.setItem(STORAGE_KEY, next); } catch (e) {}
+                }
+                if (themeMenu) themeMenu.value = next;
+                if (themeTrigger) {
+                    themeTrigger.dataset.mode = next;
+                    themeTrigger.setAttribute("aria-label", LABELS[next]);
+                    themeTrigger.setAttribute("title", LABELS[next]);
+                }
+            }
+
+            applyTheme(root.dataset.theme || "auto", false);
+            if (themeMenu) {
+                themeMenu.addEventListener("change", function () {
+                    applyTheme(themeMenu.value, true);
+                    if (themeDropdown) themeDropdown.open = false;
+                });
+            }
+
+            var workInput = document.getElementById("work-id");
+            var hint = document.getElementById("input-hint");
+            var goK3 = document.getElementById("go-k3");
+            var goK4 = document.getElementById("go-k4");
+            var goKn = document.getElementById("go-kn");
+            var jumpLinks = [goK3, goK4, goKn].filter(Boolean);
+
+            function getWorkId() {
+                return (workInput && typeof workInput.value === "string" ? workInput.value : "").trim();
+            }
+
+            function updateLinks() {
+                var id = getWorkId();
+                var encoded = encodeURIComponent(id);
+                if (goK3) goK3.setAttribute("href", id ? "/k3/" + encoded : "/k3/");
+                if (goK4) goK4.setAttribute("href", id ? "/k4/" + encoded : "/k4/");
+                if (goKn) goKn.setAttribute("href", id ? "/kn/?type=2&workId=" + encoded : "/kn/");
+                if (hint && id) hint.textContent = "";
+            }
+
+            if (workInput) {
+                workInput.addEventListener("input", updateLinks);
+                workInput.addEventListener("change", updateLinks);
+                workInput.addEventListener("clear", updateLinks);
+            }
+
+            jumpLinks.forEach(function (link) {
+                link.addEventListener("click", function (event) {
+                    if (!getWorkId()) {
+                        event.preventDefault();
+                        if (hint) hint.textContent = "请先输入作品ID";
+                        if (workInput && typeof workInput.focus === "function") workInput.focus();
+                    }
+                });
+            });
+
+            updateLinks();
+        })();
+    </script>
+</body>
+</html>
