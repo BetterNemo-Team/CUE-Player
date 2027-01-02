@@ -6,6 +6,9 @@ CUE 扩展引擎的网页分发点（Cloudflare Pages）。两个页面 + 一组
 | --- | --- |
 | `/knpro/` | KN 编辑器（宿主 bundle 固定为 bcmcdn 的 `neko/web/release` 那一套） |
 | `/kn/` | KN 播放器 |
+| `/player/new/<WORK_ID>` | K4 网页播放器（`kitten4-p`，宿主为 `player.codemao.cn/new` 对应的 `kn/build/player_v2` 构建） |
+| `/player/old/<WORK_ID>` | K3 网页播放器（`kitten-p`，宿主为 `player.codemao.cn/old` 对应的 `kn/build/player_v2` 构建） |
+| `/new/client_config.json`、`/old/client_config.json` | 两个播放器按官方路径 `/new|/old/client_config.json` 请求的客户端配置 |
 | `/cuel.min.js` | BetterNemo 构建产物 `dist/CUELoader.user.min.js`，APK 以固定 URL 注入 |
 | `/proxy-client.js` | 同源代理 + 登录 token 桥客户端（页面与登录弹窗共用） |
 | `/kn-proxy/*` | `*.codemao.cn` 反向代理（`functions/kn-proxy/[[path]].js`） |
@@ -52,6 +55,21 @@ CUE 扩展引擎的网页分发点（Cloudflare Pages）。两个页面 + 一组
 > 注意：页面顶部还有一段宿主自带的「资源加载失败自动重试」脚本，它会把出错的
 > `<script>` 节点换掉，本页拿不到该节点的 `onerror`，所以加载都带超时兜底。
 
+## 两个网页播放器（`/player/new/` 与 `/player/old/`）
+
+`functions/player/{new,old}/[[path]].js` 返回对应播放器入口页（模板在
+`functions/_lib/player-pages.js`），地址栏保持 `/player/new/<WORK_ID>` /
+`/player/old/<WORK_ID>`，宿主播放器会从 `location.pathname` 末段读出作品 ID。
+
+- 入口页只做三件事：用 `<meta name="env">` 声明 `kitten4-p` / `kitten-p`；
+  先加载 `/proxy-client.js`（宿主接口走 `/kn-proxy/*`）；先加载 `/cuel.min.js`。
+- 宿主 CSS / JS 直接引用 `kn-cdn.codemao.cn/kn/build/` 的官方固定构建
+  （与 `player.codemao.cn` 页面当前引用一致）；官方换版时更新
+  `functions/_lib/player-pages.js` 里的哈希即可。
+- 两个播放器的客户端配置分别放在仓库根目录 `new/client_config.json`、
+  `old/client_config.json`（宿主按绝对路径 `/new|/old/client_config.json` 请求）。
+- `_routes.json` 的 `include` 已加入 `/player/*`，交由 Functions 处理。
+
 ## cuel.min.js 的同步（重要）
 
 `cuel.min.js` 不在这里编辑，它是 BetterNemo 的构建产物，必须由源仓库推送：
@@ -80,5 +98,5 @@ node scripts/check-cuel.mjs     # 产物指纹校验
 ```
 
 `_routes.json` 只让 Functions 处理 `/kn-proxy/*`、`/codemao_login`、`/p/*`、
-`/gitee-proxy/*`，其余静态资源不走 Functions。它必须放在仓库根目录
+`/gitee-proxy/*`、`/player/*`，其余静态资源不走 Functions。它必须放在仓库根目录
 （= Pages 的 build 输出目录）；原来放在 `functions/` 下的那份是无效位置，已移除。
