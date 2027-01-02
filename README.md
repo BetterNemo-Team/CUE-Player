@@ -58,10 +58,16 @@ CUE 扩展引擎的网页分发点（Cloudflare Pages）。两个页面 + 一组
 
 ## 主页（`/`）
 
-`index.html` 用自托管的 MDUI 2（`vendor/mdui/mdui.css`、`vendor/mdui/mdui.global.js`）实现：
-输入作品 ID 后，点击 Kitten3（黄）/ Kitten4（蓝）/ KittenN（紫）跳转卡片分别前往
-`/k3/<ID>`、`/k4/<ID>`、`/kn/?type=2&workId=<ID>`；右上角按钮可切换浅色 / 深色 /
-跟随系统（默认跟随系统，存 `localStorage["cue-player-theme"]`）。布局已做移动端适配。
+`index.html` 用自托管的 MDUI 2（`vendor/mdui/mdui.css`、`vendor/mdui/mdui.global.js`）实现，
+布局参考 tykn 启动器（品牌顶栏 + 双栏面板 + 渐变背景），彩色卡片参考 PUA「热门类别」的柔和纯色风格：
+
+- 输入作品 ID 后自动请求 `api.codemao.cn/creation-tools/v1/works/<id>`（经 `/kn-proxy/*` 同源代理），
+  按 `type` / `player_url` 识别平台：`KITTEN3` → `/k3/<ID>`、`KITTEN4` → `/k4/<ID>`、`NEKO`（KittenN）→ `/kn/?type=2&workId=<ID>`。
+- 识别成功后隐藏三张跳转卡片，显示同色调的作品信息卡片（封面、标题、作者、简介、浏览/点赞/收藏），底部为播放按钮。
+- 未输入或识别失败时保留三张跳转卡片（Kitten3 黄 / Kitten4 蓝 / KittenN 紫）供手动进入播放器。
+- 编辑器图标取自社区雪碧图 `cdn-community.codemao.cn/community_frontend/asset/icon_4dba3.svg`
+  （Kitten3 位于 `0 0`，Kitten4 位于 `-200px 0`）；KittenN 在雪碧图中没有对应图，用内联 SVG 按官方 Logo 绘制。
+- 右上角按钮可切换浅色 / 深色 / 跟随系统（默认跟随系统，存 `localStorage["cue-player-theme"]`）。布局已做移动端适配。
 
 ## 两个网页播放器（`/k4/` 与 `/k3/`）
 
