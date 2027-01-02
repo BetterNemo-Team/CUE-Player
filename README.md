@@ -4,7 +4,7 @@ CUE 扩展引擎的网页分发点（Cloudflare Pages）。两个页面 + 一组
 
 | 路径 | 内容 |
 | --- | --- |
-| `/` | CUE Player 主页（MDUI，作品 ID 输入 + Kitten3 / Kitten4 / KittenN 跳转卡片，支持主题切换） |
+| `/` | CUE Player 主页（MDUI，输入作品 ID 自动识别类型并显示作品信息卡片，支持主题切换） |
 | `/knpro/` | KN 编辑器（宿主 bundle 固定为 bcmcdn 的 `neko/web/release` 那一套） |
 | `/kn/` | KN 播放器 |
 | `/k4/<WORK_ID>` | K4 网页播放器（`kitten4-p`，宿主为 `player.codemao.cn/new` 对应的 `kn/build/player_v2` 构建） |
@@ -63,10 +63,11 @@ CUE 扩展引擎的网页分发点（Cloudflare Pages）。两个页面 + 一组
 
 - 输入作品 ID 后自动请求 `api.codemao.cn/creation-tools/v1/works/<id>`（经 `/kn-proxy/*` 同源代理），
   按 `type` / `player_url` 识别平台：`KITTEN3` → `/k3/<ID>`、`KITTEN4` → `/k4/<ID>`、`NEKO`（KittenN）→ `/kn/?type=2&workId=<ID>`。
-- 识别成功后隐藏三张跳转卡片，显示同色调的作品信息卡片（封面、标题、作者、简介、浏览/点赞/收藏），底部为播放按钮。
-- 未输入或识别失败时保留三张跳转卡片（Kitten3 黄 / Kitten4 蓝 / KittenN 紫）供手动进入播放器。
-- 编辑器图标取自社区雪碧图 `cdn-community.codemao.cn/community_frontend/asset/icon_4dba3.svg`
-  （Kitten3 位于 `0 0`，Kitten4 位于 `-200px 0`）；KittenN 在雪碧图中没有对应图，用内联 SVG 按官方 Logo 绘制。
+- 识别成功后显示同色调的作品信息卡片（封面、标题、作者、简介、浏览/点赞/收藏），底部为播放按钮；
+  未输入、清空或识别失败时不显示卡片，仅在输入框下方提示错误。
+- 编辑器图标：Kitten3 / Kitten4 取自社区雪碧图 `cdn-community.codemao.cn/community_frontend/asset/icon_4dba3.svg`
+  （Kitten3 位于 `0 0`，Kitten4 位于 `-200px 0`）；KittenN 使用官方图标
+  `creation.codemao.cn/neko/assets/image/icn_logo_KittenN.png`。
 - 右上角按钮可切换浅色 / 深色 / 跟随系统（默认跟随系统，存 `localStorage["cue-player-theme"]`）。布局已做移动端适配。
 
 ## 两个网页播放器（`/k4/` 与 `/k3/`）
