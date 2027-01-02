@@ -3,3 +3,5 @@
 /player/old/* /k3/:splat 301
 /player/new /k4 301
 /player/old /k3 301
+# Nemo 播放器：/nemo/<WORK_ID> 保持地址栏不变，由宿主从 pathname 末段读取作品 ID
+/nemo/* /nemo/ 200

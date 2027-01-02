@@ -9,6 +9,7 @@ CUE 扩展引擎的网页分发点（Cloudflare Pages）。两个页面 + 一组
 | `/kn/` | KN 播放器 |
 | `/k4/<WORK_ID>` | K4 网页播放器（`kitten4-p`，宿主为 `player.codemao.cn/new` 对应的 `kn/build/player_v2` 构建） |
 | `/k3/<WORK_ID>` | K3 网页播放器（`kitten-p`，宿主为 `player.codemao.cn/old` 对应的 `kn/build/player_v2` 构建） |
+| `/nemo/<WORK_ID>` | Nemo 网页播放器（`bn-p`，静态目录 `nemo/index.html`，`_redirects` 200 重写，宿主为 `nemo.codemao.cn/w` 对应的 `kn-cdn.codemao.cn/no/build` 构建） |
 | `/new/client_config.json`、`/old/client_config.json` | 两个播放器按官方路径 `/new|/old/client_config.json` 请求的客户端配置 |
 | `/cuel.min.js` | BetterNemo 构建产物 `dist/CUELoader.user.min.js`，APK 以固定 URL 注入 |
 | `/proxy-client.js` | 同源代理 + 登录 token 桥客户端（页面与登录弹窗共用） |
@@ -62,11 +63,11 @@ CUE 扩展引擎的网页分发点（Cloudflare Pages）。两个页面 + 一组
 布局参考 tykn 启动器（品牌顶栏 + 双栏面板 + 渐变背景），彩色卡片参考 PUA「热门类别」的柔和纯色风格：
 
 - 输入作品 ID 后自动请求 `api.codemao.cn/creation-tools/v1/works/<id>`（经 `/kn-proxy/*` 同源代理），
-  按 `type` / `player_url` 识别平台：`KITTEN3` → `/k3/<ID>`、`KITTEN4` → `/k4/<ID>`、`NEKO`（KittenN）→ `/kn/?type=2&workId=<ID>`。
+  按 `type` / `player_url` 识别平台：`KITTEN3` → `/k3/<ID>`、`KITTEN4` → `/k4/<ID>`、`NEKO`（KittenN）→ `/kn/?type=2&workId=<ID>`、`NEMO`（Nemo）→ `/nemo/<ID>`。
 - 识别成功后显示同色调的作品信息卡片（封面、标题、作者、简介、浏览/点赞/收藏），底部为播放按钮；
   未输入、清空或识别失败时不显示卡片，仅在输入框下方提示错误。
-- 编辑器图标：Kitten3 / Kitten4 取自社区雪碧图 `cdn-community.codemao.cn/community_frontend/asset/icon_4dba3.svg`
-  （Kitten3 位于 `0 0`，Kitten4 位于 `-200px 0`）；KittenN 使用官方图标
+- 编辑器图标：Kitten3 / Kitten4 / Nemo 取自社区雪碧图 `cdn-community.codemao.cn/community_frontend/asset/icon_4dba3.svg`
+  （Kitten3 位于 `0 0`，Nemo 位于 `-160px 0`，Kitten4 位于 `-200px 0`）；KittenN 使用官方图标
   `creation.codemao.cn/neko/assets/image/icn_logo_KittenN.png`。
 - 右上角按钮可切换浅色 / 深色 / 跟随系统（默认跟随系统，存 `localStorage["cue-player-theme"]`）。布局已做移动端适配。
 
@@ -85,6 +86,17 @@ CUE 扩展引擎的网页分发点（Cloudflare Pages）。两个页面 + 一组
 - 两个播放器的客户端配置分别放在仓库根目录 `new/client_config.json`、
   `old/client_config.json`（宿主按绝对路径 `/new|/old/client_config.json` 请求）。
 - `_routes.json` 的 `include` 已包含 `/k3/*`、`/k4/*`，交由 Functions 处理。
+
+## Nemo 播放器（`/nemo/`）
+
+Nemo 播放器是静态入口页 `nemo/index.html`（不占 Pages Functions）：
+
+- `/nemo/<WORK_ID>` 通过 `_redirects` 的 200 重写落到 `/nemo/`（`nemo/index.html`），地址栏 pathname 末段保持作品 ID，
+  宿主 `player.bundle` 从 pathname 末段读取作品 ID；因此 `/nemo/*` 不需要进 `_routes.json`。
+- 入口页 `<meta name="env" content="bn-p">` 声明 CUE Loader 环境；先同步加载 `/proxy-client.js` 与 `/cuel.min.js`，
+  再以 `defer` 引入官方 `kn-cdn.codemao.cn/no/build/` 的 runtime / vendor / player bundle。
+  宿主启动时请求的 `/config` 在同源下会 404，播放器按自身逻辑回落到生产配置；接口请求仍由 `/proxy-client.js` 代理。
+- 官方 Nemo 换版时更新 `nemo/index.html` 里三个 `.js` 哈希即可（对应 `nemo.codemao.cn/w/<ID>` 页面当前引用）。
 
 ## cuel.min.js 的同步（重要）
 
@@ -114,5 +126,5 @@ node scripts/check-cuel.mjs     # 产物指纹校验
 ```
 
 `_routes.json` 只让 Functions 处理 `/kn-proxy/*`、`/codemao_login`、`/p/*`、
-`/gitee-proxy/*`、`/k3/*`、`/k4/*`，其余静态资源不走 Functions。它必须放在仓库根目录
+`/gitee-proxy/*`、`/k3/*`、`/k4/*`，其余静态资源（含 `/nemo/*`）不走 Functions。它必须放在仓库根目录
 （= Pages 的 build 输出目录）；原来放在 `functions/` 下的那份是无效位置，已移除。

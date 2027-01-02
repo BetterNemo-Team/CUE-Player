@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="full-screen" content="true">
+    <meta name="screen-orientation" content="portrait">
+    <meta name="format-detection" content="email=no">
+    <meta name="format-detection" content="telephone=no">
+    <!-- CUE Loader 环境：Nemo 网页播放器（bn-p） -->
+    <meta name="env" content="bn-p">
+    <title>编程猫</title>
+    <link rel="icon" href="/icon.ico">
+    <link rel="manifest" href="/manifest.json">
+    <style>
+        html {
+            height: 100%;
+            width: 100%;
+            background-color: #000;
+        }
+        #root {
+            height: 100%;
+            overflow: hidden;
+        }
+    </style>
+    <!-- 同源代理必须在宿主前加载：把 *.codemao.cn 的接口改写到 /kn-proxy/* -->
+    <script src="/proxy-client.js"></script>
+    <!-- 扩展引擎：宿主脚本是 defer，这里同步加载，保证 XHR 拦截先于作品请求 -->
+    <script src="/cuel.min.js"></script>
+    <link rel="shortcut icon" href="https://kn-cdn.codemao.cn/no/build/favicon.png">
+    <script defer src="https://kn-cdn.codemao.cn/no/build/libs/player-tingyun-rum.js?7f6d0e0470208045e0b9"></script>
+    <script defer src="https://kn-cdn.codemao.cn/no/build/runtime.bundle.72b501048a67c77f4da9.js"></script>
+    <script defer src="https://kn-cdn.codemao.cn/no/build/vendor.bundle.d11e510dfc24d32f8cd0.js"></script>
+    <script defer src="https://kn-cdn.codemao.cn/no/build/player.bundle.a8fcdcfe22db6c9d6fff.js"></script>
+</head>
+<body tabindex="-1">
+    <div id="root"></div>
+</body>
+</html>
